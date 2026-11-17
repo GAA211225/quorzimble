@@ -13,9 +13,24 @@
 <style>
 *{box-sizing:border-box;margin:0;padding:0;}
 body{font-family:system-ui,-apple-system,sans-serif;background:#f8f9fc;color:#1a1a2e;padding:16px;max-width:680px;margin:0 auto;}
-.nav{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:16px;}
-.nav-btn{padding:7px 13px;border-radius:20px;font-size:12px;font-weight:600;cursor:pointer;border:1.5px solid #e5e7eb;background:#f3f4f6;color:#6b7280;transition:all .15s;white-space:nowrap;}
+/* Menú: cajón desplegable a la derecha (teléfono) / barra lateral fija (escritorio) */
+.nav{position:fixed;top:0;right:0;bottom:0;width:min(280px,82vw);z-index:60;background:#fff;border-left:1px solid #e5e7eb;box-shadow:-8px 0 24px rgba(0,0,0,.12);padding:14px 12px 20px;display:flex;flex-direction:column;gap:6px;overflow-y:auto;transform:translateX(105%);transition:transform .22s ease;}
+.nav.open{transform:translateX(0);}
+.nav-head{display:flex;justify-content:space-between;align-items:center;padding:2px 6px 10px;margin-bottom:4px;border-bottom:1px solid #f3f4f6;}
+.nav-title{font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:#6b7280;}
+.nav-close{border:none;background:#f3f4f6;color:#374151;width:34px;height:34px;border-radius:10px;font-size:16px;cursor:pointer;}
+.nav-btn{display:block;width:100%;text-align:left;padding:12px 14px;min-height:44px;border-radius:12px;font-size:14px;font-weight:600;cursor:pointer;border:1.5px solid transparent;background:#f8f9fc;color:#374151;transition:all .15s;}
+.nav-btn:hover{background:#eef2f7;}
 .nav-btn.active{background:#1D9E75;color:#fff;border-color:#1D9E75;}
+.menu-toggle{position:fixed;top:10px;right:12px;z-index:50;display:flex;align-items:center;gap:6px;max-width:calc(100vw - 24px);padding:9px 14px;border:1.5px solid #1D9E75;border-radius:22px;background:#fff;color:#0F6E56;font-size:13px;font-weight:700;cursor:pointer;box-shadow:0 2px 10px rgba(0,0,0,.1);}
+.nav-overlay{position:fixed;inset:0;z-index:55;background:rgba(17,24,39,.4);opacity:0;pointer-events:none;transition:opacity .2s;}
+.nav-overlay.show{opacity:1;pointer-events:auto;}
+@media(max-width:899px){body{padding-top:62px;}}
+@media(min-width:900px){
+ .nav{transform:none;box-shadow:none;width:220px;z-index:10;padding-top:18px;}
+ .nav-close,.menu-toggle,.nav-overlay{display:none;}
+ body{margin-left:auto;margin-right:max(244px,calc(50vw - 340px));}
+}
 .page{display:none;}.page.active{display:block;}
 .sec-title{font-size:10px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:#6b7280;margin:0 0 8px;}
 .card{background:#fff;border:1px solid #e5e7eb;border-radius:12px;padding:14px 16px;margin-bottom:10px;}
@@ -94,7 +109,10 @@ body{font-family:system-ui,-apple-system,sans-serif;background:#f8f9fc;color:#1a
   <button onclick="doInstall()" style="padding:8px 16px;border:none;border-radius:8px;background:#1D9E75;color:#fff;font-size:13px;font-weight:700;cursor:pointer;white-space:nowrap;">Instalar</button>
 </div>
 
-<div class="nav">
+<button id="menu-toggle" class="menu-toggle" aria-label="Abrir menú" aria-expanded="false" aria-controls="nav-panel" onclick="toggleMenu()"><span aria-hidden="true">☰</span> <span id="menu-label">🛒 Compras</span></button>
+<div id="nav-overlay" class="nav-overlay" onclick="closeMenu()"></div>
+<nav id="nav-panel" class="nav" aria-label="Secciones">
+  <div class="nav-head"><span class="nav-title">Menú</span><button class="nav-close" aria-label="Cerrar menú" onclick="closeMenu()">✕</button></div>
   <button class="nav-btn active" data-page="compras" onclick="show('compras')">🛒 Compras</button>
   <button class="nav-btn" data-page="inventario" onclick="show('inventario')">📦 Inventario</button>
   <button class="nav-btn" data-page="plan" onclick="show('plan')">🍽️ Mi Plan</button>
@@ -104,7 +122,7 @@ body{font-family:system-ui,-apple-system,sans-serif;background:#f8f9fc;color:#1a
   <button class="nav-btn" data-page="supl" onclick="show('supl')">💊 Suplementos</button>
   <button class="nav-btn" data-page="cocina" onclick="show('cocina')">🍳 Mi Cocina</button>
   <button class="nav-btn" data-page="lacteos" onclick="show('lacteos')">🧀 Lácteos</button>
-</div>
+</nav>
 
 <!-- COMPRAS -->
 <div id="p-compras" class="page active">
@@ -313,11 +331,29 @@ body{font-family:system-ui,-apple-system,sans-serif;background:#f8f9fc;color:#1a
 
 <script>
 /* ================= NAVEGACIÓN ================= */
+function toggleMenu(){
+  const open=!document.getElementById('nav-panel').classList.contains('open');
+  document.getElementById('nav-panel').classList.toggle('open',open);
+  document.getElementById('nav-overlay').classList.toggle('show',open);
+  document.getElementById('menu-toggle').setAttribute('aria-expanded',open?'true':'false');
+}
+function closeMenu(){
+  document.getElementById('nav-panel').classList.remove('open');
+  document.getElementById('nav-overlay').classList.remove('show');
+  document.getElementById('menu-toggle').setAttribute('aria-expanded','false');
+}
+document.addEventListener('keydown',function(e){if(e.key==='Escape')closeMenu();});
 function show(id){
   document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
-  document.querySelectorAll('.nav-btn').forEach(b=>b.classList.toggle('active',b.getAttribute('data-page')===id));
+  document.querySelectorAll('.nav-btn').forEach(b=>{
+    const on=b.getAttribute('data-page')===id;
+    b.classList.toggle('active',on);
+    if(on){const l=document.getElementById('menu-label');if(l)l.textContent=b.textContent.trim();}
+  });
   const el=document.getElementById('p-'+id);
   if(el)el.classList.add('active');
+  closeMenu();
+  window.scrollTo(0,0);
 }
 
 function hoyISO(){const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
