@@ -375,6 +375,7 @@ const SUPL_HORARIO={
  berberina_am:'Antes del desayuno (al despertar)',
  berberina_pm:'Antes de la cena',
  creatina:'Todos los días, después de entrenar',
+ magnesio:'Como lo venías tomando (tu nutriólogo confirmó que puedes seguir)',
  ashwagandha:'9:00 pm — con la cena o antes de dormir'};
 /* Estos no dependen del reloj sino del entrenamiento */
 const HORAS_FIJAS={pre:'90 min antes del gym',intra:'Pasada la hora de entreno',post:'Antes de 45 min post-entreno'};
@@ -386,6 +387,18 @@ function horaDe(slot){return HORAS_FIJAS[slot]||HORARIO_FIJO[slot]||'';}
    cambiar pollo por puerco con la porción equivalente. */
 function cocido(g){return Math.round(g*0.72);} /* usado por Mi Cocina */
 const PLAN_VIGENTE_HASTA='2027-02-28'; /* "de aquí a febrero" */
+const REGLAS_HTML='<details class="card" style="margin-bottom:10px;"><summary style="font-size:12px;font-weight:700;color:#0F6E56;cursor:pointer;">📋 Reglas de tu nutriólogo (toca para ver)</summary>'
+ +'<ul class="food-list" style="margin-top:8px;">'
+ +'<li><strong>Todo se pesa crudo</strong>, menos el arroz y las pas… <span style="color:#6b7280;">(el mensaje se corta; probablemente pastas — confírmalo)</span></li>'
+ +'<li>Cocina con <strong>aceite en aerosol</strong></li>'
+ +'<li>Puedes usar <strong>edulcorantes</strong> (stevia o Splenda)</li>'
+ +'<li>Puedes tomar <strong>bebidas de 0 calorías</strong></li>'
+ +'<li><strong>Mínimo 5 L de agua</strong> al día</li>'
+ +'<li>Por el momento <strong>no hay comida libre</strong></li>'
+ +'<li><strong>Café libre</strong> si no lleva endulzante con calorías (miel y azúcar sí cuentan), pero baja el consumo a <strong>3-4 tazas al día</strong></li>'
+ +'<li>Puedes tomar el <strong>magnesio</strong> como lo venías tomando</li>'
+ +'<li><strong>Días de descanso:</strong> sin pre-entreno, y el pollo de la comida se puede cambiar por res magra en la misma cantidad</li>'
+ +'</ul></details>';
 
 /* Equivalencia del plan: 90 g de pollo ≈ 120 g de pierna de cerdo (×4/3).
    `op.swap` = true → base de 90 g; `op.swap` = número → gramos de pollo del plan. */
@@ -396,13 +409,25 @@ const PROTS={
  puerco:{lbl:'🐖 Puerco'}
 };
 function swapItem(op,id){
- const g=swapG(op);
- return protDe(id)==='puerco'
-  ? '<strong>'+puercoG(g)+' g de pierna de cerdo</strong>'+(typeof op.swap==='number'?' asada':'')
-  : '<strong>'+g+' g de pechuga de pollo</strong>'+(typeof op.swap==='number'?' asada':'');
+ const g=swapG(op),p=protDe(id,op),nuevo=typeof op.swap==='number';
+ if(p==='res')return '<strong>'+g+' g de carne de res magra</strong>'+(nuevo?' (cruda)':'');
+ return p==='puerco'
+  ? '<strong>'+puercoG(g)+' g de pierna de cerdo</strong>'+(nuevo?' (cruda)':'')
+  : '<strong>'+g+' g de pechuga de pollo</strong>'+(nuevo?' (cruda)':'');
 }
 let proteinas=ls('proteinas',{});
-function protDe(id){return proteinas[id]==='puerco'?'puerco':'pollo';}
+/* Día de descanso (se reinicia cada día): sin pre-entreno, y la comida admite res magra */
+let descansoEstado=ls('descansoEstado',null);
+if(!descansoEstado||descansoEstado.fecha!==hoyIso){descansoEstado={fecha:hoyIso,descanso:false};save('descansoEstado',descansoEstado);}
+function esDescanso(){return !!descansoEstado.descanso;}
+function setDescanso(v){descansoEstado.descanso=!!v;save('descansoEstado',descansoEstado);renderPlan();}
+function planHoy(){return PLAN.filter(function(m){return !(esDescanso()&&m.id==='colacion2');});}
+/* La res magra solo vale en día de descanso y en las opciones que la admiten */
+function protDe(id,op){
+ const p=proteinas[id];
+ if(p==='res')return (op&&op.res&&esDescanso())?'res':'pollo';
+ return p==='puerco'?'puerco':'pollo';
+}
 function setProt(id,val){proteinas[id]=val;save('proteinas',proteinas);renderPlan();}
 
 /* Cada comida tiene una o varias OPCIONES intercambiables. La primera es la
@@ -411,8 +436,8 @@ function setProt(id,val){proteinas[id]=val;save('proteinas',proteinas);renderPla
 const PLAN=[
  {id:'desayuno',slot:'desayuno',slotLbl:'Al despertar',hora:'9:00 am',opciones:[
    {ic:'🍳',n:'Huevos revueltos con tortilla y papaya',
-    items:['<strong>100 g de huevo entero</strong> (≈2 pzas)','<strong>100 g de clara de huevo</strong> (≈3 pzas)','<strong>2 ml de aceite</strong> en aerosol','<strong>44 g de tortilla de maíz</strong> (≈2 pzas)','<strong>120 g de papaya</strong>'],
-    prep:['Bate los 100 g de huevo entero con los 100 g de clara.','Rocía la sartén con 2 ml de aceite en aerosol y revuelve a fuego medio-bajo hasta que cuaje.','Sirve con las tortillas calientes y la papaya.'],
+    items:['<strong>200 g de huevo entero</strong> (≈4 pzas)','<strong>2 ml de aceite</strong> en aerosol','<strong>44 g de tortilla de maíz</strong> (≈2 pzas)','<strong>120 g de papaya</strong>'],
+    prep:['Bate los 200 g de huevo entero (las 4 piezas).','Rocía la sartén con 2 ml de aceite en aerosol y revuelve a fuego medio-bajo hasta que cuaje.','Sirve con las tortillas calientes y la papaya.'],
     nota:'💊 Antes del desayuno: 1 pastilla de berberina (500 mg).'},
    {ic:'🍳',n:'Huevos a la mexicana (plan anterior)',
     items:['<strong>150 g de huevo</strong> (≈3 pzas)','<strong>90 g de tortilla de maíz</strong> (≈3)','<strong>5 ml de aceite</strong>','<strong>60 g de jitomate</strong>','<strong>40 g de cebolla</strong> morada o blanca','sal y pimienta']},
@@ -425,15 +450,15 @@ const PLAN=[
    {ic:'🍗',n:'Pollo a la plancha',swap:200,
     items:['<strong>2 ml de aceite</strong> en aerosol'],
     prep:['Sazona la pechuga con ajo en polvo, pimienta, sal y limón.','Rocía la plancha con 2 ml de aceite en aerosol y cocina a fuego medio hasta que quede dorada y bien cocida por dentro.'],
-    nota:'⚖️ El plan anota la pechuga como <strong>asada</strong> (200 g ya cocida). Pésala después de cocinarla; cruda serían ~280 g.'},
+    nota:'⚖️ Pésala <strong>cruda</strong> (regla de tu nutriólogo: todo se pesa crudo, menos el arroz).'},
    {ic:'🥒',n:'Pepino con piña (plan anterior)',
     items:['<strong>330 g de piña picada</strong>','<strong>120 g de pepino rebanado</strong>']}
  ]},
  {id:'comida',slot:'comida',slotLbl:'Comida',opciones:[
-   {ic:'🍗',n:'Pollo a la plancha con verduras y arroz',swap:200,
+   {ic:'🍗',n:'Pollo a la plancha con verduras y arroz',swap:200,res:true,
     items:['<strong>90 g de verduras</strong> al gusto','<strong>2 ml de aceite</strong> en aerosol','<strong>100 g de arroz blanco cocido</strong>'],
     prep:['Cocina la pechuga a la plancha con 2 ml de aceite en aerosol, sazonada con ajo, pimienta y limón.','Saltea o cuece al vapor los 90 g de verduras.','Sirve con los 100 g de arroz cocido.'],
-    nota:'⚖️ Pechuga asada: los 200 g son ya cocidos, igual que en el almuerzo.'},
+    nota:'⚖️ Carne y verduras se pesan <strong>crudas</strong>; el arroz, ya cocido. En <strong>día de descanso</strong> puedes cambiar el pollo por res magra, misma cantidad.'},
    {ic:'🍛',n:'Estofado con arroz (plan anterior)',swap:true,
     items:['<strong>145 g de arroz cocido</strong>','<strong>5 ml de aceite</strong>','<strong>55 g de zanahoria</strong> cruda picada/rallada','<strong>120 g de jitomate</strong>','<strong>30 g de cebolla</strong>','<strong>3 g de ajo</strong> (1 diente)','<strong>120 ml de caldo</strong> (de pollo)','orégano en polvo, sal y pimienta']}
  ]},
@@ -447,7 +472,7 @@ const PLAN=[
  ]},
  {id:'cena',slot:'cena',slotLbl:'Cena',opciones:[
    {ic:'🐟',n:'Pescado con verduras, arroz y aguacate',
-    items:['<strong>200 g de pescado blanco</strong> (≈2 pzas)','<strong>90 g de verduras</strong> al gusto','<strong>2 ml de aceite</strong> en aerosol','<strong>200 g de arroz blanco cocido</strong>','<strong>31 g de aguacate</strong>'],
+    items:['<strong>200 g de pescado blanco</strong> crudo (≈2 pzas)','<strong>90 g de verduras</strong> al gusto','<strong>2 ml de aceite</strong> en aerosol','<strong>200 g de arroz blanco cocido</strong>','<strong>31 g de aguacate</strong>'],
     prep:['Sazona el pescado con limón, ajo, pimienta y sal.','Cocínalo a la plancha con 2 ml de aceite en aerosol, ~3-4 min por lado.','Acompaña con las verduras, el arroz y el aguacate.'],
     nota:'💊 Antes de la cena: 1 pastilla de berberina (500 mg).'},
    {ic:'🌮',n:'Tacos con frijoles (plan anterior)',swap:true,
@@ -486,23 +511,28 @@ function toggleComida(id){comidasHechas[id]=!comidasHechas[id];save('comidasHech
 function renderPlan(){
  const cont=document.getElementById('plan-comidas');
  if(!cont)return;
- const hechas=PLAN.filter(function(m){return comidasHechas[m.id];}).length;
+ const PH=planHoy();
+ const hechas=PH.filter(function(m){return comidasHechas[m.id];}).length;
  const lote=raciones>1;
  let hdr='<div class="hl" style="margin-bottom:10px;">🍽️ <strong>Mi plan del día</strong> — nuevo plan del nutriólogo, vigente de diciembre 2026 a febrero 2027 (el mismo todos los días).'
-  +'<br><span style="font-size:12px;">✅ '+hechas+' de '+PLAN.length+' comidas hechas hoy</span></div>';
+  +'<br><span style="font-size:12px;">✅ '+hechas+' de '+PH.length+' comidas hechas hoy</span></div>';
+ hdr+='<div class="card"><p style="font-size:11px;font-weight:700;text-transform:uppercase;color:#6b7280;margin-bottom:6px;">📅 ¿Hoy entrenas?</p>'
+  +'<div class="seg" style="margin:0;"><button class="seg-btn'+(!esDescanso()?' active':'')+'" onclick="setDescanso(false)">🏋️ Entreno</button><button class="seg-btn'+(esDescanso()?' active':'')+'" onclick="setDescanso(true)">😴 Descanso</button></div>'
+  +'<p class="note">'+(esDescanso()?'Día de descanso: sin <strong>pre-entreno</strong>, y en la comida puedes cambiar el pollo por <strong>res magra</strong> (misma cantidad).':'Los días que no entrenes, elige Descanso: se quita el pre-entreno y la comida admite res magra.')+'</p></div>';
+ hdr+=REGLAS_HTML;
  if(hoyIso>PLAN_VIGENTE_HASTA)hdr='<div class="al" style="margin-bottom:10px;">📅 <strong>Tu plan venció en febrero.</strong> Pídele el siguiente a tu nutriólogo y me lo pasas para actualizarlo.</div>'+hdr;
  hdr+='<div class="card"><p style="font-size:11px;font-weight:700;text-transform:uppercase;color:#6b7280;margin-bottom:6px;">🍱 Preparar en lote (toppers)</p>'
   +'<div class="seg" style="margin:0;">'+RACIONES.map(function(n){return '<button class="seg-btn'+(raciones===n?' active':'')+'" onclick="setRaciones('+n+')">'+n+'×</button>';}).join('')+'</div>'
   +'<p class="note">'+(lote?'⚖️ Cantidades <strong>×'+raciones+'</strong> — pesa esto para cocinar y divídelo en '+raciones+' toppers. La preparación de abajo es la base (ajusta el tiempo de cocción a mayor volumen).':'Multiplica los gramos para cocinar varias porciones de una vez y dividir en toppers.')+'</p></div>';
  /* Resumen de calorías de las comidas guardadas desde Mi Cocina (las del nutriólogo van por porciones, sin kcal) */
  let kS=0,pS=0,nS=0;
- PLAN.forEach(function(m){const o=opActual(m);if(o&&o.kcal!=null){kS+=o.kcal;pS+=o.prot;nS++;}});
- if(nS)hdr+='<div class="info">📊 <strong>Calorías estimadas de tus comidas guardadas</strong> ('+nS+' de '+PLAN.length+'): ~<strong>'+Math.round(kS).toLocaleString('es-MX')+' kcal</strong> · P ~'+Math.round(pS)+' g'
-  +(nS<PLAN.length?'. <span style="font-size:11px;">Las otras comidas son del plan del nutriólogo (por porciones, sin kcal), así que no se suman.</span>':' · tope '+LIMITE_KCAL.toLocaleString('es-MX')+' kcal.')+'</div>';
+ PH.forEach(function(m){const o=opActual(m);if(o&&o.kcal!=null){kS+=o.kcal;pS+=o.prot;nS++;}});
+ if(nS)hdr+='<div class="info">📊 <strong>Calorías estimadas de tus comidas guardadas</strong> ('+nS+' de '+PH.length+'): ~<strong>'+Math.round(kS).toLocaleString('es-MX')+' kcal</strong> · P ~'+Math.round(pS)+' g'
+  +(nS<PH.length?'. <span style="font-size:11px;">Las otras comidas son del plan del nutriólogo (por porciones, sin kcal), así que no se suman.</span>':' · tope '+LIMITE_KCAL.toLocaleString('es-MX')+' kcal.')+'</div>';
  if(planAviso){hdr='<div class="hl" style="margin-bottom:10px;">'+planAviso+'</div>'+hdr;planAviso='';}
  document.getElementById('plan-hdr').innerHTML=hdr;
 
- cont.innerHTML=PLAN.map(function(m){
+ cont.innerHTML=PH.map(function(m){
   const hecha=!!comidasHechas[m.id];
   const op=opActual(m);
   let lis='';
@@ -525,10 +555,11 @@ function renderPlan(){
     +'<ol style="font-size:12px;color:#374151;padding-left:18px;margin-top:6px;line-height:1.5;">'+op.prep.map(function(p){return '<li style="margin-bottom:3px;">'+p+'</li>';}).join('')+'</ol></details>';
   }
   if(op.swap){
-   const p=protDe(m.id);
+   const p=protDe(m.id,op);
    h+='<div class="seg" style="margin:8px 0 2px;">'
     +'<button class="seg-btn'+(p==='pollo'?' active':'')+'" onclick="setProt(\''+m.id+'\',\'pollo\')">'+PROTS.pollo.lbl+' · '+escala(swapG(op)+' g',raciones)+'</button>'
     +'<button class="seg-btn'+(p==='puerco'?' active':'')+'" onclick="setProt(\''+m.id+'\',\'puerco\')">'+PROTS.puerco.lbl+' · '+escala(puercoG(swapG(op))+' g',raciones)+'</button>'
+    +(op.res&&esDescanso()?'<button class="seg-btn'+(p==='res'?' active':'')+'" onclick="setProt(\''+m.id+'\',\'res\')">🥩 Res magra · '+escala(swapG(op)+' g',raciones)+'</button>':'')
     +'</div><p class="note">🔁 Cambia la proteína si quieres. Equivalencia que traía tu plan anterior: <strong>90 g de pollo ≈ 120 g de pierna de cerdo</strong> (confírmala con tu nutriólogo para este plan).</p>';
   }
   if(op.nota)h+='<p class="note">'+op.nota+'</p>';
@@ -630,6 +661,7 @@ function renderFijas(){
 const SUPLEMENTOS=[
  {id:'berberina_am',ic:'💊',nombre:'Berberina 500 mg · antes del desayuno',dosis:'1 pastilla (de 2 al día)',borde:'#185FA5'},
  {id:'berberina_pm',ic:'💊',nombre:'Berberina 500 mg · antes de la cena',dosis:'1 pastilla (de 2 al día)',borde:'#185FA5'},
+ {id:'magnesio',ic:'💊',nombre:'Magnesio',dosis:'Como lo venías tomando',borde:'#534AB7'},
  {id:'creatina',ic:'⚡',nombre:'Creatina monohidratada',dosis:'5 g (1 cucharadita)',borde:'#1D9E75'},
  {id:'ashwagandha',ic:'💊',nombre:'Ashwagandha KM-66',dosis:'3 cápsulas juntas',borde:'#7F77DD'}
 ];
