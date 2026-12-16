@@ -1,4 +1,4 @@
-const CACHE_NAME = 'dieta-cache-v6';
+const CACHE_NAME = 'dieta-cache-v7';
 // Rutinas vive en su propia carpeta con SW aislado, y Embobate se separó a
 // su propio repo (GAA211225/nimbrocado) con su propio SW. Este SW solo cubre Dieta.
 const ASSETS = [
